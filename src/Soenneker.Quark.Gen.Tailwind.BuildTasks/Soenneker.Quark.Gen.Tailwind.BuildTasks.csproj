@@ -15,11 +15,11 @@
 
     <ItemGroup>
         <PackageReference Include="Microsoft.Extensions.Logging.Console" Version="11.0.0" />
-        <PackageReference Include="Soenneker.Node.Util" Version="11.0.442" />
+        <PackageReference Include="Soenneker.Node.Util" Version="11.0.443" />
     </ItemGroup>
     <ItemGroup>
     </ItemGroup>
     <ItemGroup>
-        <PackageReference Include="Soenneker.Utils.Json" Version="11.0.2811" />
+        <PackageReference Include="Soenneker.Utils.Json" Version="11.0.2812" />
     </ItemGroup>
 </Project>
