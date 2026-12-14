@@ -227,8 +227,9 @@ public sealed class TailwindGeneratorRunner : ITailwindGeneratorRunner
 
         if (!hasOutput || !hasMinOutput || !hasHash)
         {
-            _logger.LogDebug("Tailwind cache miss because required files are missing. css={HasOutput} min={HasMinOutput} hash={HasHash}", hasOutput,
-                hasMinOutput, hasHash);
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug("Tailwind cache miss because required files are missing. css={HasOutput} min={HasMinOutput} hash={HasHash}", hasOutput,
+                    hasMinOutput, hasHash);
             return false;
         }
 
@@ -237,8 +238,9 @@ public sealed class TailwindGeneratorRunner : ITailwindGeneratorRunner
 
         if (!isMatch)
         {
-            _logger.LogDebug("Tailwind cache miss because the input hash changed. previous={PreviousHash} current={CurrentHash}", previousHash?.Trim(),
-                inputHash);
+            if (_logger.IsEnabled(LogLevel.Debug))
+                _logger.LogDebug("Tailwind cache miss because the input hash changed. previous={PreviousHash} current={CurrentHash}", previousHash?.Trim(),
+                    inputHash);
         }
 
         return isMatch;
