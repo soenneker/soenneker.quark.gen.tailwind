@@ -1,4 +1,3 @@
-using Soenneker.Utils.Json;
 using Soenneker.Extensions.Task;
 using System;
 using System.Collections.Generic;
@@ -356,8 +355,7 @@ public sealed class TailwindGeneratorRunner : ITailwindGeneratorRunner
 
         entries.Sort(StringComparer.Ordinal);
 
-        string manifest = string.Join('\n', entries);
-        return XxHash3Util.Hash(manifest);
+        return MetadataHash.Compute(entries);
     }
 
     private static void AddSourceMetadataEntries(List<string> entries, string projectDir, CancellationToken cancellationToken)
@@ -375,8 +373,7 @@ public sealed class TailwindGeneratorRunner : ITailwindGeneratorRunner
                 if (!extension.Equals(sourceExtension, StringComparison.OrdinalIgnoreCase))
                     continue;
 
-                string relativePath = Path.GetRelativePath(projectDir, file).Replace('\\', '/');
-                entries.Add($"{sourceExtension}|{relativePath}|{length}|{lastWriteTimeTicks}");
+                entries.Add(ProjectFileEnumerator.MetadataEntry(projectDir, file, sourceExtension, length, lastWriteTimeTicks));
                 break;
             }
         }
@@ -561,6 +558,20 @@ public sealed class TailwindGeneratorRunner : ITailwindGeneratorRunner
         return null;
     }
 
+    private async ValueTask<JsonDocument> ReadAssets(string path, CancellationToken token)
+    {
+        await using FileStream stream = _fileUtil.OpenRead(path, log: false);
+        // Preserve legacy text files with a UTF-16 or UTF-32 byte order mark.
+        int first = stream.ReadByte();
+        stream.Position = 0;
+        if (first is 0xff or 0xfe or 0)
+        {
+            using var reader = new StreamReader(stream);
+            return JsonDocument.Parse(await reader.ReadToEndAsync(token).NoSync());
+        }
+        return await JsonDocument.ParseAsync(stream, cancellationToken: token).NoSync();
+    }
+
     private async Task<string?> TryResolveManifestFromPackages(string projectDir, CancellationToken cancellationToken)
     {
         string assetsPath = Path.Combine(projectDir, "obj", "project.assets.json");
@@ -569,9 +580,7 @@ public sealed class TailwindGeneratorRunner : ITailwindGeneratorRunner
 
         try
         {
-            string assetsJson = await _fileUtil.Read(assetsPath, log: false, cancellationToken).NoSync();
-            using JsonDocument document = JsonUtil.Deserialize(assetsJson, AotJsonContext.Default.JsonDocument)
-                ?? throw new JsonException("The project assets JSON is empty.");
+            using JsonDocument document = await ReadAssets(assetsPath, cancellationToken).NoSync();
 
             if (!document.RootElement.TryGetProperty("libraries", out JsonElement libraries) ||
                 !document.RootElement.TryGetProperty("packageFolders", out JsonElement packageFolders))
@@ -579,25 +588,16 @@ public sealed class TailwindGeneratorRunner : ITailwindGeneratorRunner
                 return null;
             }
 
-            string[] suiteLibraries = libraries.EnumerateObject().Select(property => property.Name)
-                                               .Where(name => name.StartsWith(_suitePackageId + "/", StringComparison.OrdinalIgnoreCase)).ToArray();
-
-            if (suiteLibraries.Length == 0)
-                return null;
-
-            string[] folders = packageFolders.EnumerateObject()
-                                             .Select(property => property.Name.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)).ToArray();
-
-            foreach (string library in suiteLibraries)
+            foreach (JsonProperty library in libraries.EnumerateObject())
             {
-                int separatorIndex = library.IndexOf('/');
-                if (separatorIndex < 0 || separatorIndex == library.Length - 1)
+                string name = library.Name;
+                if (!name.StartsWith(_suitePackageId + "/", StringComparison.OrdinalIgnoreCase) || name.Length == _suitePackageId.Length + 1)
                     continue;
 
-                string version = library.Substring(separatorIndex + 1);
-
-                foreach (string folder in folders)
+                string version = name[(_suitePackageId.Length + 1)..];
+                foreach (JsonProperty packageFolder in packageFolders.EnumerateObject())
                 {
+                    string folder = packageFolder.Name.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
                     string packageManifestPath = Path.Combine(folder, _suitePackageId, version, _tailwindDirName, _suiteManifestFileName);
 
                     if (await _fileUtil.Exists(packageManifestPath, cancellationToken).NoSync())
