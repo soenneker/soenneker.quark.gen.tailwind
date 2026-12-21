@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Text;
 using Soenneker.Utils.PooledStringBuilders;
 
@@ -156,7 +155,7 @@ internal static class ShadcnThemeCssGenerator
     {
         string headingValue = ResolveInlineHeadingFontValue(options);
 
-        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        var values = new Dictionary<string, string>(_inlineVariableOrder.Length, StringComparer.OrdinalIgnoreCase)
         {
             ["font-heading"] = headingValue,
             ["color-background"] = "var(--background)",
@@ -351,20 +350,20 @@ internal static class ShadcnThemeCssGenerator
         builder.AppendLine("}");
     }
 
-    private static void AppendVariables(ref PooledStringBuilder builder, Dictionary<string, string> values, IReadOnlyCollection<string> orderedNames)
+    private static void AppendVariables(ref PooledStringBuilder builder, Dictionary<string, string> values, string[] orderedNames)
     {
-        var written = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-
+        // These dictionaries belong to this render. Remove emitted keys so only custom names need sorting.
         foreach (string name in orderedNames)
-        {
-            if (!values.TryGetValue(name, out string? value))
-                continue;
+            if (values.Remove(name, out string? value))
+                AppendVariable(ref builder, name, value);
 
-            AppendVariable(ref builder, name, value);
-            written.Add(name);
-        }
+        if (values.Count == 0)
+            return;
 
-        foreach (string name in values.Keys.Where(name => !written.Contains(name)).OrderBy(name => name, StringComparer.OrdinalIgnoreCase))
+        var names = new string[values.Count];
+        values.Keys.CopyTo(names, 0);
+        Array.Sort(names, StringComparer.OrdinalIgnoreCase);
+        foreach (string name in names)
             AppendVariable(ref builder, name, values[name]);
     }
 
