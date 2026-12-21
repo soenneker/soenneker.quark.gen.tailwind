@@ -360,22 +360,9 @@ public sealed class TailwindGeneratorRunner : ITailwindGeneratorRunner
 
     private static void AddSourceMetadataEntries(List<string> entries, string projectDir, CancellationToken cancellationToken)
     {
-        foreach ((string file, long length, long lastWriteTimeTicks) in ProjectFileEnumerator.EnumerateMetadata(projectDir, _sourceExtensions, cancellationToken))
+        foreach (string? entry in ProjectFileEnumerator.EnumerateMetadata(projectDir, _sourceExtensions, cancellationToken))
         {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            if (IsExcludedSourcePath(file))
-                continue;
-
-            ReadOnlySpan<char> extension = Path.GetExtension(file.AsSpan());
-            foreach (string sourceExtension in _sourceExtensions)
-            {
-                if (!extension.Equals(sourceExtension, StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                entries.Add(ProjectFileEnumerator.MetadataEntry(projectDir, file, sourceExtension, length, lastWriteTimeTicks));
-                break;
-            }
+            if (entry != null) entries.Add(entry);
         }
     }
 
@@ -436,14 +423,6 @@ public sealed class TailwindGeneratorRunner : ITailwindGeneratorRunner
             ?? throw new FileNotFoundException("Cannot read metadata for the generator executable.", filePath);
         string relativePath = Path.GetRelativePath(rootDir, filePath).Replace('\\', '/');
         return $"{category}|{relativePath}|{length}|{lastModified.UtcTicks}";
-    }
-
-    private static bool IsExcludedSourcePath(string path)
-    {
-        return path.Contains("\\obj\\", StringComparison.OrdinalIgnoreCase) || path.Contains("/obj/", StringComparison.OrdinalIgnoreCase) ||
-               path.Contains("\\bin\\", StringComparison.OrdinalIgnoreCase) || path.Contains("/bin/", StringComparison.OrdinalIgnoreCase) ||
-               path.Contains("\\node_modules\\", StringComparison.OrdinalIgnoreCase) || path.Contains("/node_modules/", StringComparison.OrdinalIgnoreCase) ||
-               path.Contains("\\.git\\", StringComparison.OrdinalIgnoreCase) || path.Contains("/.git/", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string GetRelativePath(string fromDir, string toPath)
