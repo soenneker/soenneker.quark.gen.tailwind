@@ -99,7 +99,7 @@ internal static class ShadcnThemeCssGenerator
             builder.AppendLine();
             AppendInlineTheme(ref builder, inline);
 
-            return builder.ToString().TrimEnd();
+            return builder.ToString();
         }
         finally
         {
@@ -250,8 +250,11 @@ internal static class ShadcnThemeCssGenerator
 
     private static void AddSeriesAliases(IDictionary<string, string> values)
     {
-        for (var i = 1; i <= 5; i++)
-            values[$"series-{i}"] = $"var(--chart-{i})";
+        values["series-1"] = "var(--chart-1)";
+        values["series-2"] = "var(--chart-2)";
+        values["series-3"] = "var(--chart-3)";
+        values["series-4"] = "var(--chart-4)";
+        values["series-5"] = "var(--chart-5)";
     }
 
     private static void AddFonts(IDictionary<string, string> values, ShadcnThemeOptions options)
@@ -347,7 +350,7 @@ internal static class ShadcnThemeCssGenerator
         builder.AppendLine("@theme inline");
         builder.AppendLine("{");
         AppendVariables(ref builder, values, _inlineVariableOrder);
-        builder.AppendLine("}");
+        builder.Append('}');
     }
 
     private static void AppendVariables(ref PooledStringBuilder builder, Dictionary<string, string> values, string[] orderedNames)

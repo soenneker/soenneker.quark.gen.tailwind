@@ -1,6 +1,7 @@
 using Soenneker.Utils.Json;
 using Soenneker.Extensions.Task;
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -228,8 +229,13 @@ internal sealed class ShadcnThemeOptions
         }
     }
 
+    private static readonly SearchValues<char> _normalizedChars = SearchValues.Create("abcdefghijklmnopqrstuvwxyz0123456789-");
+
     internal static string NormalizeVariableName(string key)
     {
+        if (key.Length > 0 && key[0] != '-' && key[^1] != '-' && !key.AsSpan().ContainsAnyExcept(_normalizedChars))
+            return key;
+
         ReadOnlySpan<char> trimmed = key.AsSpan().Trim();
 
         while (trimmed.StartsWith("--", StringComparison.Ordinal))
