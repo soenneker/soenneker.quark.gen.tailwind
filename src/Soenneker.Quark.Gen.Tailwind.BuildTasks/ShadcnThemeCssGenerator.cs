@@ -27,16 +27,55 @@ internal static class ShadcnThemeCssGenerator
         "font-mono"
     ];
 
-    private static readonly string[] _inlineVariableOrder =
+    private static readonly (string Name, string? DefaultValue)[] _inlineVariables =
     [
-        "font-sans", "font-heading", "font-mono", "font-serif", "color-background", "color-foreground", "color-card",
-        "color-card-foreground", "color-popover", "color-popover-foreground", "color-primary", "color-primary-foreground",
-        "color-secondary", "color-secondary-foreground", "color-muted", "color-muted-foreground", "color-accent",
-        "color-accent-foreground", "color-destructive", "color-border", "color-input", "color-ring", "color-chart-1", "color-chart-2",
-        "color-chart-3", "color-chart-4", "color-chart-5", "color-series-1", "color-series-2", "color-series-3", "color-series-4",
-        "color-series-5", "color-sidebar", "color-sidebar-foreground", "color-sidebar-primary", "color-sidebar-primary-foreground",
-        "color-sidebar-accent", "color-sidebar-accent-foreground", "color-sidebar-border", "color-sidebar-ring", "radius-sm", "radius-md",
-        "radius-lg", "radius-xl", "radius-2xl", "radius-3xl", "radius-4xl"
+        ("font-sans", null),
+        ("font-heading", null),
+        ("font-mono", null),
+        ("font-serif", null),
+        ("color-background", "var(--background)"),
+        ("color-foreground", "var(--foreground)"),
+        ("color-card", "var(--card)"),
+        ("color-card-foreground", "var(--card-foreground)"),
+        ("color-popover", "var(--popover)"),
+        ("color-popover-foreground", "var(--popover-foreground)"),
+        ("color-primary", "var(--primary)"),
+        ("color-primary-foreground", "var(--primary-foreground)"),
+        ("color-secondary", "var(--secondary)"),
+        ("color-secondary-foreground", "var(--secondary-foreground)"),
+        ("color-muted", "var(--muted)"),
+        ("color-muted-foreground", "var(--muted-foreground)"),
+        ("color-accent", "var(--accent)"),
+        ("color-accent-foreground", "var(--accent-foreground)"),
+        ("color-destructive", "var(--destructive)"),
+        ("color-border", "var(--border)"),
+        ("color-input", "var(--input)"),
+        ("color-ring", "var(--ring)"),
+        ("color-chart-1", "var(--chart-1)"),
+        ("color-chart-2", "var(--chart-2)"),
+        ("color-chart-3", "var(--chart-3)"),
+        ("color-chart-4", "var(--chart-4)"),
+        ("color-chart-5", "var(--chart-5)"),
+        ("color-series-1", "var(--series-1)"),
+        ("color-series-2", "var(--series-2)"),
+        ("color-series-3", "var(--series-3)"),
+        ("color-series-4", "var(--series-4)"),
+        ("color-series-5", "var(--series-5)"),
+        ("color-sidebar", "var(--sidebar)"),
+        ("color-sidebar-foreground", "var(--sidebar-foreground)"),
+        ("color-sidebar-primary", "var(--sidebar-primary)"),
+        ("color-sidebar-primary-foreground", "var(--sidebar-primary-foreground)"),
+        ("color-sidebar-accent", "var(--sidebar-accent)"),
+        ("color-sidebar-accent-foreground", "var(--sidebar-accent-foreground)"),
+        ("color-sidebar-border", "var(--sidebar-border)"),
+        ("color-sidebar-ring", "var(--sidebar-ring)"),
+        ("radius-sm", "calc(var(--radius) * 0.6)"),
+        ("radius-md", "calc(var(--radius) * 0.8)"),
+        ("radius-lg", "var(--radius)"),
+        ("radius-xl", "calc(var(--radius) * 1.4)"),
+        ("radius-2xl", "calc(var(--radius) * 1.8)"),
+        ("radius-3xl", "calc(var(--radius) * 2.2)"),
+        ("radius-4xl", "calc(var(--radius) * 2.6)")
     ];
 
     private static readonly Dictionary<string, FontDefinition> _fontDefinitions = new(StringComparer.OrdinalIgnoreCase)
@@ -74,12 +113,11 @@ internal static class ShadcnThemeCssGenerator
         ThemeSelection selection = ResolveThemeSelection(options);
         Dictionary<string, string> light = BuildScheme(selection, dark: false);
         Dictionary<string, string> dark = BuildScheme(selection, dark: true);
-        Dictionary<string, string> inline = BuildInlineTheme(options);
 
         ApplyRadius(light, options.Radius);
         AddSeriesAliases(light);
         AddSeriesAliases(dark);
-        AddFonts(light, options);
+        Dictionary<string, string> inline = AddFonts(light, options);
 
         ApplyOverrides(light, options.LightOverrides);
         ApplyOverrides(dark, options.DarkOverrides);
@@ -140,7 +178,11 @@ internal static class ShadcnThemeCssGenerator
         IReadOnlyDictionary<string, string> chartValues = dark ? selection.ChartTheme.Dark : selection.ChartTheme.Light;
 
         var result = new Dictionary<string, string>(baseValues, StringComparer.OrdinalIgnoreCase);
-        ApplyOverrides(result, themeValues);
+        if (!ReferenceEquals(baseValues, themeValues))
+            ApplyOverrides(result, themeValues);
+
+        if (ReferenceEquals(themeValues, chartValues))
+            return result;
 
         foreach (string name in _chartVariableNames)
         {
@@ -149,70 +191,6 @@ internal static class ShadcnThemeCssGenerator
         }
 
         return result;
-    }
-
-    private static Dictionary<string, string> BuildInlineTheme(ShadcnThemeOptions options)
-    {
-        string headingValue = ResolveInlineHeadingFontValue(options);
-
-        var values = new Dictionary<string, string>(_inlineVariableOrder.Length, StringComparer.OrdinalIgnoreCase)
-        {
-            ["font-heading"] = headingValue,
-            ["color-background"] = "var(--background)",
-            ["color-foreground"] = "var(--foreground)",
-            ["color-card"] = "var(--card)",
-            ["color-card-foreground"] = "var(--card-foreground)",
-            ["color-popover"] = "var(--popover)",
-            ["color-popover-foreground"] = "var(--popover-foreground)",
-            ["color-primary"] = "var(--primary)",
-            ["color-primary-foreground"] = "var(--primary-foreground)",
-            ["color-secondary"] = "var(--secondary)",
-            ["color-secondary-foreground"] = "var(--secondary-foreground)",
-            ["color-muted"] = "var(--muted)",
-            ["color-muted-foreground"] = "var(--muted-foreground)",
-            ["color-accent"] = "var(--accent)",
-            ["color-accent-foreground"] = "var(--accent-foreground)",
-            ["color-destructive"] = "var(--destructive)",
-            ["color-border"] = "var(--border)",
-            ["color-input"] = "var(--input)",
-            ["color-ring"] = "var(--ring)",
-            ["color-chart-1"] = "var(--chart-1)",
-            ["color-chart-2"] = "var(--chart-2)",
-            ["color-chart-3"] = "var(--chart-3)",
-            ["color-chart-4"] = "var(--chart-4)",
-            ["color-chart-5"] = "var(--chart-5)",
-            ["color-series-1"] = "var(--series-1)",
-            ["color-series-2"] = "var(--series-2)",
-            ["color-series-3"] = "var(--series-3)",
-            ["color-series-4"] = "var(--series-4)",
-            ["color-series-5"] = "var(--series-5)",
-            ["color-sidebar"] = "var(--sidebar)",
-            ["color-sidebar-foreground"] = "var(--sidebar-foreground)",
-            ["color-sidebar-primary"] = "var(--sidebar-primary)",
-            ["color-sidebar-primary-foreground"] = "var(--sidebar-primary-foreground)",
-            ["color-sidebar-accent"] = "var(--sidebar-accent)",
-            ["color-sidebar-accent-foreground"] = "var(--sidebar-accent-foreground)",
-            ["color-sidebar-border"] = "var(--sidebar-border)",
-            ["color-sidebar-ring"] = "var(--sidebar-ring)",
-            ["radius-sm"] = "calc(var(--radius) * 0.6)",
-            ["radius-md"] = "calc(var(--radius) * 0.8)",
-            ["radius-lg"] = "var(--radius)",
-            ["radius-xl"] = "calc(var(--radius) * 1.4)",
-            ["radius-2xl"] = "calc(var(--radius) * 1.8)",
-            ["radius-3xl"] = "calc(var(--radius) * 2.2)",
-            ["radius-4xl"] = "calc(var(--radius) * 2.6)"
-        };
-
-        if (!string.IsNullOrWhiteSpace(options.Font))
-            values["font-sans"] = BuildFontStack(options.Font!, _defaultSansFallback);
-
-        if (!string.IsNullOrWhiteSpace(options.MonoFont))
-            values["font-mono"] = BuildFontStack(options.MonoFont!, _defaultMonoFallback);
-
-        if (!string.IsNullOrWhiteSpace(options.SerifFont))
-            values["font-serif"] = BuildFontStack(options.SerifFont!, _defaultSerifFallback);
-
-        return values;
     }
 
     private static void ApplyRadius(IDictionary<string, string> values, string? radius)
@@ -257,31 +235,28 @@ internal static class ShadcnThemeCssGenerator
         values["series-5"] = "var(--chart-5)";
     }
 
-    private static void AddFonts(IDictionary<string, string> values, ShadcnThemeOptions options)
+    private static Dictionary<string, string> AddFonts(Dictionary<string, string> light, ShadcnThemeOptions options)
     {
-        FontDefinition? bodyFont = TryGetFontDefinition(options.Font);
-        if (bodyFont is not null)
+        var inline = new Dictionary<string, string>(4 + options.InlineOverrides.Count, StringComparer.OrdinalIgnoreCase);
+        if (!string.IsNullOrWhiteSpace(options.Font))
         {
-            values[TrimCssVariablePrefix(bodyFont.Variable)] = bodyFont.Family;
-        }
-        else if (!string.IsNullOrWhiteSpace(options.Font))
-        {
-            values["font-sans"] = BuildCustomFontStack(options.Font!, _defaultSansFallback);
+            FontDefinition? body = TryGetFontDefinition(options.Font);
+            string name = body is null ? "font-sans" : TrimCssVariablePrefix(body.Variable);
+            light[name] = inline["font-sans"] = body?.Family ?? BuildCustomFontStack(options.Font, _defaultSansFallback);
         }
 
-        if (!IsHeadingFontInherited(options))
-            values["font-heading"] = BuildFontStack(options.HeadingFont!, _defaultSansFallback);
+        if (IsHeadingFontInherited(options))
+            inline["font-heading"] = "var(--font-sans)";
+        else
+            light["font-heading"] = inline["font-heading"] = BuildFontStack(options.HeadingFont!, _defaultSansFallback);
 
         if (!string.IsNullOrWhiteSpace(options.SerifFont))
-            values["font-serif"] = BuildFontStack(options.SerifFont!, _defaultSerifFallback);
+            light["font-serif"] = inline["font-serif"] = BuildFontStack(options.SerifFont, _defaultSerifFallback);
 
         if (!string.IsNullOrWhiteSpace(options.MonoFont))
-            values["font-mono"] = BuildFontStack(options.MonoFont!, _defaultMonoFallback);
-    }
+            light["font-mono"] = inline["font-mono"] = BuildFontStack(options.MonoFont, _defaultMonoFallback);
 
-    private static string ResolveInlineHeadingFontValue(ShadcnThemeOptions options)
-    {
-        return IsHeadingFontInherited(options) ? "var(--font-sans)" : BuildFontStack(options.HeadingFont!, _defaultSansFallback);
+        return inline;
     }
 
     private static bool IsHeadingFontInherited(ShadcnThemeOptions options)
@@ -314,7 +289,7 @@ internal static class ShadcnThemeCssGenerator
             return trimmed;
         }
 
-        return CssString(trimmed) + ", " + fallback;
+        return string.Concat("\"", trimmed.Replace("\\", "\\\\", StringComparison.Ordinal), "\", ", fallback);
     }
 
     private static FontDefinition? TryGetFontDefinition(string? value)
@@ -341,7 +316,11 @@ internal static class ShadcnThemeCssGenerator
     {
         builder.AppendLine(selector);
         builder.AppendLine("{");
-        AppendVariables(ref builder, values, _schemeVariableOrder);
+        foreach (string name in _schemeVariableOrder)
+            if (values.Remove(name, out string? value))
+                AppendVariable(ref builder, name, value);
+
+        AppendCustomVariables(ref builder, values);
         builder.AppendLine("}");
     }
 
@@ -349,17 +328,19 @@ internal static class ShadcnThemeCssGenerator
     {
         builder.AppendLine("@theme inline");
         builder.AppendLine("{");
-        AppendVariables(ref builder, values, _inlineVariableOrder);
+        // Only fonts and overrides vary between renders. Write fixed defaults in stylesheet order.
+        foreach ((string name, string? defaultValue) in _inlineVariables)
+        {
+            string? value = values.Count != 0 && values.Remove(name, out string? custom) ? custom : defaultValue;
+            AppendVariable(ref builder, name, value);
+        }
+
+        AppendCustomVariables(ref builder, values);
         builder.Append('}');
     }
 
-    private static void AppendVariables(ref PooledStringBuilder builder, Dictionary<string, string> values, string[] orderedNames)
+    private static void AppendCustomVariables(ref PooledStringBuilder builder, Dictionary<string, string> values)
     {
-        // These dictionaries belong to this render. Remove emitted keys so only custom names need sorting.
-        foreach (string name in orderedNames)
-            if (values.Remove(name, out string? value))
-                AppendVariable(ref builder, name, value);
-
         if (values.Count == 0)
             return;
 
@@ -394,7 +375,4 @@ internal static class ShadcnThemeCssGenerator
     }
 
     private static string Join(IEnumerable<string> values) => string.Join(", ", values);
-
-    private static string CssString(string value) => "\"" + value.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal) + "\"";
-
 }
