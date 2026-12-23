@@ -841,7 +841,10 @@ module.exports = {
         bool hasConfig = await _fileUtil.Exists(configPath, cancellationToken).NoSync();
         string? configFileName = hasConfig ? Path.GetFileName(configPath) : null;
 
-        var argList = new List<string> { "--no-install", "@tailwindcss/cli" };
+        // Use the installed CLI directly when available, retaining npx for other package layouts.
+        string cliPath = Path.Combine(workingDir, "node_modules", "@tailwindcss", "cli", "dist", "index.mjs");
+        bool useNode = minify || await _fileUtil.Exists(cliPath, cancellationToken).NoSync();
+        List<string> argList = useNode ? [cliPath] : ["--no-install", "@tailwindcss/cli"];
         if (hasConfig && !string.IsNullOrEmpty(configFileName))
         {
             argList.Add("-c");
@@ -859,10 +862,10 @@ module.exports = {
             argList = ["-e", script, inputCss, outputCssArg];
         }
 
-        string npxPath = minify ? await _nodeUtil.GetNodePath("node", cancellationToken).NoSync() : await _nodeUtil.GetNpxPath(cancellationToken).NoSync();
+        string executable = useNode ? await _nodeUtil.GetNodePath("node", cancellationToken).NoSync() : await _nodeUtil.GetNpxPath(cancellationToken).NoSync();
         var psi = new ProcessStartInfo
         {
-            FileName = npxPath,
+            FileName = executable,
             WorkingDirectory = workingDir,
             UseShellExecute = false,
             RedirectStandardOutput = true,
